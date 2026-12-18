@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<script>
+/* Каждая игра лежит в своём файле games/<игра>.js (код + картинки + музыка). Пока игра не запущена, файл не качается.
+   При запуске __loadGame() скачивает файл(ы) с процентами; внутри файла ресурсы записаны как __A("имя","base64"),
+   а здесь assets/имя подменяется на blob-ссылку. */
+(function () {
+  var urls = {};
+  function mime(n) { return /\.mp3$/.test(n) ? 'audio/mpeg' : /\.png$/.test(n) ? 'image/png' : /\.webp$/.test(n) ? 'image/webp' : 'image/jpeg'; }
+  window.__A = function (n, b64) {
+    var bin = atob(b64), u8 = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    urls[n] = URL.createObjectURL(new Blob([u8], { type: mime(n) }));
+    [].forEach.call(document.querySelectorAll('img[data-asset="' + n + '"]'), function (im) { im.src = urls[n]; });
+  };
+  function nameOf(v) { var m = typeof v === 'string' && /^assets\/(.+)$/.exec(v); return m && urls[m[1]] ? m[1] : null; }
+  window.__assets = { urls: urls };
+  function patch(proto) {
+    var d = Object.getOwnPropertyDescriptor(proto, 'src');
+    Object.defineProperty(proto, 'src', { configurable: true, enumerable: d.enumerable, get: d.get,
+      set: function (v) { var n = nameOf(v); d.set.call(this, n ? urls[n] : v); } });
+  }
+  patch(HTMLImageElement.prototype); patch(HTMLMediaElement.prototype);
+  var NA = window.Audio;
+  window.Audio = function (u) { var a = new NA(); if (u) a.src = u; return a; };
+  window.Audio.prototype = NA.prototype;
+  var nf = window.fetch;
+  window.fetch = function (u, o) { var n = nameOf(u); return nf.call(window, n ? urls[n] : u, o); };
+  document.addEventListener('DOMContentLoaded', function () {
+    [].forEach.call(document.querySelectorAll('img[data-asset]'), function (im) { var u = urls[im.getAttribute('data-asset')]; if (u) im.src = u; });
+  });
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Мини-игры">
+<meta name="theme-color" content="#000000">
+<title>Мини-игры</title>
+<script>
+(function(){var d=document.documentElement,t='dark',y='normal';
+try{t=localStorage.getItem('siteTheme')||t;y=localStorage.getItem('siteStyle')||y;}catch(e){}
+d.setAttribute('data-theme',t==='light'?'light':'dark');d.setAttribute('data-style','newyear');})();
+</script>
+<style>
+:root{
+  --bg:#0a0c18; --line:rgba(255,255,255,.1); --line-hi:rgba(167,139,250,.55);
+  --text:#eef0ff; --muted:#9aa0c4;
+  --violet:#a78bfa; --teal:#2dd4bf; --coral:#ff6b81;
+  --grad:linear-gradient(120deg,var(--violet),var(--teal) 55%,var(--coral));
+  --glow1:rgba(139,92,246,.28); --glow2:rgba(45,212,191,.16); --glow3:rgba(255,107,129,.12);
+  --card-bg:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.03));
+  --cover-base:#0d1020; --pill:rgba(10,12,24,.72); --pill-text:#fff;
+  --shadow:0 10px 30px rgba(0,0,0,.35); --panel:#141731; --btn-bg:rgba(255,255,255,.06);
+  --font:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+}
+:root[data-theme="light"]{
+  --bg:#f3f4fb; --line:rgba(25,30,70,.12); --line-hi:rgba(124,92,240,.55);
+  --text:#161936; --muted:#5a6086;
+  --glow1:rgba(139,92,246,.18); --glow2:rgba(45,212,191,.16); --glow3:rgba(255,107,129,.12);
+  --card-bg:linear-gradient(180deg,#ffffff,#f7f8fe);
+  --cover-base:#e6e9f8; --pill:rgba(255,255,255,.88); --pill-text:#161936;
+  --shadow:0 10px 28px rgba(40,50,110,.14); --panel:#ffffff; --btn-bg:rgba(25,30,70,.05);
+}
+/* Новогоднее оформление */
+:root[data-style="newyear"]{
+  --bg:#07131d; --violet:#ef4a5f; --teal:#34d399; --coral:#fbbf24; --line-hi:rgba(239,74,95,.6);
+  --grad:linear-gradient(120deg,#ff6b81,#fbbf24 50%,#34d399);
+  --glow1:rgba(239,74,95,.22); --glow2:rgba(52,211,153,.18); --glow3:rgba(125,211,252,.14);
+  --cover-base:#0a1a26; --panel:#10202e;
+}
+:root[data-style="newyear"][data-theme="light"]{
+  --bg:#eef6fb; --glow1:rgba(239,74,95,.14); --glow2:rgba(52,211,153,.16); --glow3:rgba(125,211,252,.22);
+  --cover-base:#dcecf6; --panel:#ffffff;
+}
+*{box-sizing:border-box;margin:0}
+html{color-scheme:dark}
+html[data-theme="light"]{color-scheme:light}
+body{font-family:var(--font);background-color:var(--bg);color:var(--text);min-height:100vh;line-height:1.5;
+  display:flex;flex-direction:column;transition:background-color .3s,color .3s;
+  background-image:radial-gradient(700px 420px at 8% -5%,var(--glow1),transparent 65%),
+                   radial-gradient(640px 420px at 100% 5%,var(--glow2),transparent 65%),
+                   radial-gradient(600px 400px at 50% 110%,var(--glow3),transparent 65%);
+  background-repeat:no-repeat}
+body.locked{overflow:hidden}
+main{flex:1}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+
+/* ---------- Верхняя панель ---------- */
+header{position:relative;z-index:20}
+.bar{display:flex;justify-content:flex-end;align-items:center;padding:16px 0 0}
+.gear{width:46px;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card-bg);
+  color:var(--text);display:grid;place-items:center;cursor:pointer;box-shadow:var(--shadow);
+  transition:transform .25s,border-color .2s,box-shadow .2s}
+.gear svg{width:22px;height:22px;transition:transform .5s}
+.gear:hover{border-color:var(--line-hi);transform:translateY(-2px)}
+.gear:hover svg{transform:rotate(90deg)}
+
+/* ---------- Hero ---------- */
+.hero{padding:34px 0 8px;text-align:center}
+.hero h1{font-size:clamp(1.9rem,5.4vw,3.3rem);font-weight:800;letter-spacing:-.8px;line-height:1.12;max-width:15em;margin:0 auto}
+.hero h1 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--muted);margin-top:14px;font-size:1.05rem}
+:root[data-style="newyear"] .hero h1::after{content:" 🎄";-webkit-text-fill-color:initial}
+
+/* ---------- Игры ---------- */
+.grid{display:flex;flex-wrap:wrap;justify-content:center;gap:22px;padding:36px 0 64px}
+.card{--a:#a78bfa;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;position:relative;
+  width:min(100%,330px);background:var(--card-bg);border:1px solid var(--line);cursor:pointer;box-shadow:var(--shadow);
+  transition:transform .25s cubic-bezier(.2,.8,.3,1.2),box-shadow .25s,border-color .25s;animation:rise .45s ease both}
+.card:hover{transform:translateY(-7px);border-color:var(--a);
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--a) 60%,transparent),0 18px 44px color-mix(in srgb,var(--a) 38%,transparent)}
+.card:active{transform:translateY(-2px) scale(.985)}
+.cover{aspect-ratio:16/10;display:grid;place-items:center;position:relative;overflow:hidden;
+  background:radial-gradient(circle at 28% 18%,color-mix(in srgb,var(--a) 75%,transparent),transparent 62%),
+             linear-gradient(135deg,color-mix(in srgb,var(--a) 38%,var(--cover-base)),var(--cover-base))}
+.cover .emo{font-size:clamp(2.8rem,8vw,3.8rem);filter:drop-shadow(0 6px 14px rgba(0,0,0,.4));transition:transform .3s}
+.card:hover .emo{transform:scale(1.18) rotate(-6deg)}
+.card.soon .cover{filter:saturate(.55) brightness(.9)}
+.badge{position:absolute;top:12px;left:12px;font-size:.72rem;font-weight:600;padding:3px 10px;border-radius:999px;
+  background:var(--pill);border:1px solid color-mix(in srgb,var(--a) 70%,transparent);color:var(--pill-text)}
+.state{position:absolute;top:12px;right:12px;font-size:.7rem;padding:3px 9px;border-radius:999px;background:var(--pill);color:var(--muted)}
+.state.ready{color:#14a58f}
+:root:not([data-theme="light"]) .state.ready{color:var(--teal)}
+.body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:5px;flex:1}
+.body h3{font-size:1.08rem;font-weight:700}
+.body p{color:var(--muted);font-size:.88rem;flex:1}
+.play{margin-top:12px;padding:11px;border:0;border-radius:14px;cursor:pointer;font-weight:700;color:#0a0c18;
+  background:var(--a);transition:filter .2s,box-shadow .2s}
+.card:hover .play{filter:brightness(1.1);box-shadow:0 0 22px color-mix(in srgb,var(--a) 70%,transparent)}
+.play:disabled{cursor:default;background:var(--btn-bg);color:var(--muted);font-weight:500}
+.card.soon{cursor:default}
+.card.soon:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:var(--line)}
+.empty{width:100%;text-align:center;color:var(--muted);padding:56px 0;border:1px dashed var(--line);border-radius:18px}
+footer{color:var(--muted);font-size:.85rem;padding:22px 0;text-align:center}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* ---------- Новогодний декор ---------- */
+:root[data-style="newyear"] .cover::before{content:"";position:absolute;left:0;right:0;top:0;height:18px;z-index:2;pointer-events:none;
+  background:radial-gradient(circle at 11px 5px,#fff 9px,transparent 10px) 0 0/22px 18px repeat-x;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.18))}
+:root[data-style="newyear"] .badge,:root[data-style="newyear"] .state{top:26px}
+:root[data-style="newyear"] .card{border-color:rgba(255,255,255,.18)}
+:root[data-style="newyear"][data-theme="light"] .card{border-color:rgba(25,30,70,.12)}
+.garland{display:none;position:absolute;left:0;right:0;top:0;height:40px;justify-content:space-around;pointer-events:none;overflow:hidden}
+:root[data-style="newyear"] .garland{display:flex}
+.garland::before{content:"";position:absolute;left:-2%;right:-2%;top:-14px;height:26px;border-bottom:2px solid #3b4a3f;border-radius:50%}
+.garland i{position:relative;width:11px;height:17px;margin-top:10px;border-radius:50% 50% 50% 50%/42% 42% 58% 58%;
+  background:var(--c);box-shadow:0 0 12px 3px var(--c);animation:twinkle 1.8s ease-in-out infinite;animation-delay:var(--d)}
+.garland i:nth-child(odd){margin-top:2px}
+.garland i::before{content:"";position:absolute;left:3px;top:-5px;width:5px;height:6px;background:#2d3a32;border-radius:2px}
+@keyframes twinkle{0%,100%{opacity:1}50%{opacity:.35}}
+#snow{position:fixed;inset:0;z-index:15;pointer-events:none;overflow:hidden}
+#snow b{position:absolute;top:-20px;left:var(--x);width:var(--s);height:var(--s);border-radius:50%;background:#fff;opacity:.85;
+  box-shadow:0 0 6px rgba(255,255,255,.8);animation:fall var(--t) linear infinite;animation-delay:var(--d)}
+:root[data-theme="light"] #snow b{background:#dff1ff;box-shadow:0 0 5px rgba(90,150,210,.7)}
+@keyframes fall{0%{transform:translate3d(0,0,0)}50%{transform:translate3d(var(--w),55vh,0)}100%{transform:translate3d(0,110vh,0)}}
+body.locked #snow,body.locked .garland{display:none}
+
+/* ---------- Настройки ---------- */
+.smodal{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:16px;
+  background:rgba(5,7,18,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.smodal.open{display:flex;animation:fade .2s ease}
+.spanel{width:min(100%,420px);background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.45)}
+.shead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.shead h2{font-size:1.25rem;font-weight:800}
+.sclose{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--btn-bg);cursor:pointer;transition:background .2s}
+.sclose:hover{background:rgba(255,107,129,.25)}
+.sgroup{margin-top:18px}
+.sgroup h4{font-size:.8rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border-radius:16px;background:var(--btn-bg);border:1px solid var(--line)}
+.seg button{padding:11px 8px;border:0;border-radius:12px;background:transparent;cursor:pointer;font-weight:600;color:var(--muted);transition:all .2s}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed="true"]{color:#fff;background:linear-gradient(120deg,#7c5cf0,#c04fd8);box-shadow:0 4px 16px rgba(167,139,250,.4)}
+:root[data-style="newyear"] .seg button[aria-pressed="true"]{background:linear-gradient(120deg,#e0364f,#f08a3c);box-shadow:0 4px 16px rgba(239,74,95,.4)}
+
+/* ---------- Игровой режим ---------- */
+.modal{position:fixed;inset:0;z-index:50;display:none;background:#000}
+.modal.open{display:flex;animation:fade .2s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.stage{position:relative;width:100%;height:100%;display:flex;flex-direction:column;background:#000;overflow:hidden}
+.close-x{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:5;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(10,12,24,.55);color:#fff;font-size:1.05rem;line-height:1;cursor:pointer;opacity:.75;transition:opacity .2s,background .2s,box-shadow .2s}
+.close-x:hover,.close-x:focus-visible{opacity:1;background:rgba(255,107,129,.75);box-shadow:0 0 16px rgba(255,107,129,.5)}
+#game-container{flex:1;position:relative;overflow:auto;display:flex;align-items:center;justify-content:center;min-height:0}
+#game-container iframe{width:100%;height:100%;border:0;background:#000}
+.placeholder{text-align:center;padding:24px;max-width:26em}
+.placeholder .big{font-size:3rem}
+.placeholder h3{font-size:1.15rem;margin:6px 0}
+.placeholder p{color:var(--muted);font-size:.92rem}
+
+
+#game-container canvas{display:block;background:#000;touch-action:none;outline:none}
+.modal{top:0;left:0;right:0;bottom:0;height:100vh;height:100dvh;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+@supports (-webkit-touch-callout:none){.modal{height:100vh;height:-webkit-fill-available;height:100dvh}}
+/* iPhone: полноэкранного API нет — растягиваем игру на весь экран и блокируем прокрутку страницы */
+html.game-fs,html.game-fs body{overflow:hidden;overscroll-behavior:none;height:100%;width:100%}
+html.game-fs body.locked{position:fixed;left:0;right:0;width:100%}
+html.game-fs .modal{position:fixed;top:0;left:0;right:0;bottom:0;width:100vw;width:100dvw}
+html.game-fs .stage{padding-top:0}
+html.game-fs #game-container{touch-action:none}
+.fs-hint{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;max-width:90vw;background:rgba(10,12,24,.85);color:#fff;font:600 13px/1.3 -apple-system,Arial,sans-serif;padding:9px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.25);text-align:center;pointer-events:none;animation:fade .2s ease}
+.stage{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}
+#game-container canvas{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html.lock-scroll,body.locked{overscroll-behavior:none}
+@media (orientation:portrait) and (pointer:coarse){.modal.open::after{content:'↻ Поверни телефон горизонтально';position:absolute;left:50%;top:max(56px,calc(env(safe-area-inset-top) + 46px));transform:translateX(-50%);z-index:6;pointer-events:none;background:rgba(10,12,24,.8);color:#fff;font:600 13px/1 -apple-system,Arial,sans-serif;padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.25);white-space:nowrap}}
+/* ---------- Заставка при запуске ---------- */
+html.intro-lock,html.intro-lock body{overflow:hidden;overscroll-behavior:none}
+.intro{position:fixed;inset:0;z-index:1000;display:flex;overflow-y:auto;overscroll-behavior:contain;
+  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  animation:fade .6s ease both;transition:opacity .45s,visibility .45s}
+.intro.hide{opacity:0;visibility:hidden;pointer-events:none}
+html.lite .intro{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)}
+.intro-box{margin:auto;width:min(100%,480px);background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:24px;padding:22px;box-shadow:var(--shadow)}
+.intro h2{font-size:1.3rem;font-weight:800;text-align:center;margin-bottom:6px}
+.intro-bar{width:70px;height:4px;border-radius:4px;background:var(--grad);margin:0 auto 16px}
+.steps{list-style:none;padding:0;display:grid;gap:10px;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--btn-bg)}
+.steps li::before{content:counter(s);flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--grad);color:#10122a;font-weight:800}
+.intro-ok{width:100%;margin-top:16px;padding:15px;border:0;border-radius:16px;background:var(--grad);color:#10122a;font-weight:900;font-size:1.1rem;letter-spacing:.06em;cursor:pointer;box-shadow:var(--shadow)}
+.intro-ok:active{transform:scale(.98)}
+/* ---------- О сайте ---------- */
+.about{margin:36px 0;padding:22px;border:1px solid var(--line);border-radius:24px;background:var(--card-bg);box-shadow:var(--shadow)}
+.about h2{font-size:1.5rem;font-weight:800;margin-bottom:10px}
+.about p{color:var(--muted)}
+.about .tg{color:color-mix(in srgb,var(--violet) 65%,var(--text));font-weight:700;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.dev-photos{columns:2 280px;column-gap:16px;margin-top:20px}
+.dev-photo{break-inside:avoid;margin:0 0 16px;padding:3px;border-radius:22px;background:var(--grad);box-shadow:var(--shadow)}
+.dev-photo img{display:block;width:100%;height:auto;border-radius:19px}
+.dev-card{margin-top:4px;padding:18px;text-align:center;font-size:1.15rem;font-weight:800;border-radius:18px;border:2px solid transparent;
+  background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--grad) border-box}
+.about-ver{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:18px}
+.about-ver small{font-size:.8rem;font-weight:700;letter-spacing:.06em;color:var(--muted)}
+.about-ver span{display:inline-block;padding:8px 20px;border-radius:999px;font-size:.9rem;font-weight:800;letter-spacing:.08em;color:var(--text);border:2px solid transparent;
+  background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--grad) border-box;box-shadow:var(--shadow)}
+.about-ver b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:900}
+.about:not([hidden]){animation:fade .4s ease both}
+.about-btn{display:block;margin:0 auto 14px;padding:13px 34px;border:0;border-radius:16px;background:var(--grad);color:#10122a;font:inherit;font-weight:900;letter-spacing:.06em;cursor:pointer;box-shadow:var(--shadow)}
+.about-btn:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- Заставка при запуске -->
+<div class="intro" id="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title">
+  <div class="intro-box">
+    <h2 id="intro-title">Чтобы получить полный экран:</h2>
+    <div class="intro-bar"></div>
+    <ol class="steps">
+      <li>Откройте сайт в Safari и нажмите «Поделиться» (квадрат со стрелкой).</li>
+      <li>Выберите «На экран „Домой“».</li>
+      <li>Если есть переключатель «Открывать как веб-приложение», ВКЛЮЧите его, затем нажмите «Добавить».</li>
+      <li>Запускайте игру с иконки на главном экране, а не из Safari.</li>
+    </ol>
+    <button class="intro-ok" id="intro-ok" type="button">OKAY BOSS</button>
+  </div>
+</div>
+
+<header>
+  <div class="garland" id="garland" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="bar">
+      <button class="gear" id="btn-settings" type="button" aria-label="Настройки сайта" title="Настройки">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>Запускай в один клик — <em>без скачивания и регистрации</em></h1>
+    <p>Короткие игры на пять минут: играй прямо в браузере.</p>
+  </section>
+  <section class="grid" id="grid" aria-live="polite"></section>
+
+  <section class="about" id="about" aria-labelledby="about-title" hidden>
+    <h2 id="about-title">О САЙТЕ</h2>
+    <p>это BETA версия сайта. Сайт находится в разработке, если нашли баги или у вас есть предложения по улучшению или добавлению: то пишите в TG <a class="tg" href="https://t.me/hshehmemes" target="_blank" rel="noopener noreferrer">@hshehmemes</a></p>
+    <div class="dev-photos">
+      <figure class="dev-photo"><img data-asset="dev-1.jpg" width="1659" height="2212" alt="Фото разработчика" loading="lazy" decoding="async"></figure>
+      <figure class="dev-photo"><img data-asset="dev-2.jpg" width="992" height="994" alt="Фото разработчика" loading="lazy" decoding="async"></figure>
+      <figure class="dev-photo"><img data-asset="dev-3.jpg" width="956" height="1516" alt="Фото разработчика" loading="lazy" decoding="async"></figure>
+      <figure class="dev-photo"><img data-asset="dev-4.jpg" width="670" height="672" alt="Фото разработчика" loading="lazy" decoding="async"></figure>
+    </div>
+    <div class="dev-card">Разработчик: <a class="tg" href="https://t.me/hshehmemes" target="_blank" rel="noopener noreferrer">@hshehmemes</a></div>
+    <div class="about-ver"><span>Бета <b>26.3</b></span><small>15 дек 2026</small></div>
+  </section>
+</main>
+
+<footer><div class="wrap"><button class="about-btn" id="about-open" type="button" aria-expanded="false" aria-controls="about">О САЙТЕ</button><div>Играй прямо в браузере</div></div></footer>
+
+<div id="snow" aria-hidden="true"></div>
+
+<!-- Настройки сайта -->
+<div class="smodal" id="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="spanel">
+    <div class="shead"><h2 id="settings-title">Настройки сайта</h2>
+      <button class="sclose" id="settings-close" type="button" aria-label="Закрыть">✕</button></div>
+    <div class="sgroup"><h4>Тема</h4>
+      <div class="seg" id="seg-theme">
+        <button type="button" data-v="dark">🌙 Тёмная</button>
+        <button type="button" data-v="light">☀️ Светлая</button>
+      </div></div>
+    <div class="sgroup" hidden><h4>Оформление</h4>   <!-- оформление пока зафиксировано: новогоднее -->
+      <div class="seg" id="seg-style">
+        <button type="button" data-v="normal">Обычное</button>
+        <button type="button" data-v="newyear">🎄 Новогоднее</button>
+      </div></div>
+  </div>
+</div>
+
+<!-- Игровой режим -->
+<div class="modal" id="modal" role="dialog" aria-modal="true">
+  <div class="stage" id="stage">
+    <button class="close-x" id="btn-back" type="button" aria-label="Закрыть игру" title="Закрыть (Esc)">✕</button>
+    <div id="game-container"></div>
+  </div>
+</div>
+
+<script>
+// ===== Профиль производительности: лёгкий режим для слабых телефонов =====
+window.PERF = (function () {
+  var P = { mode: 'auto', lite: false };
+  var saved = null, auto = null, coarse = false;
+  try { saved = localStorage.getItem('gfxMode'); auto = localStorage.getItem('gfxAuto'); } catch (e) {}
+  try { coarse = matchMedia('(pointer:coarse)').matches; } catch (e) {}
+  if (saved === 'lite' || saved === 'full') P.mode = saved;
+  var mem = navigator.deviceMemory || 0;
+  function compute() {
+    if (P.mode === 'lite') return true;
+    if (P.mode === 'full') return false;
+    return auto === 'lite' || (coarse && mem > 0 && mem <= 4);
+  }
+  P.apply = function () { document.documentElement.classList.toggle('lite', P.lite); };
+  P.setMode = function (m) {
+    P.mode = m;
+    try {
+      localStorage.setItem('gfxMode', m);
+      if (m === 'auto') { auto = null; localStorage.removeItem('gfxAuto'); }
+    } catch (e) {}
+    P.lite = compute(); P.apply();
+  };
+  P.setLite = function (v, remember) {             // авто-переключение, если игра тормозит
+    P.lite = v;
+    if (remember) { auto = 'lite'; try { localStorage.setItem('gfxAuto', 'lite'); } catch (e) {} }
+    P.apply();
+  };
+  Object.defineProperty(P, 'S', { get: function () { return P.lite ? 1.25 : 2; } });   // разрешение холста
+  P.lite = compute(); P.apply();
+  return P;
+})();
+</script>
+<script>
+// Если браузер запрещает localStorage (например, во встроенном просмотре файла), рекорды хранятся в памяти
+(function () {
+  let ok = true;
+  try {
+    window.localStorage.setItem('__t', '1');
+    window.localStorage.removeItem('__t');
+  } catch (e) { ok = false; }
+  if (ok) return;
+  const mem = {};
+  const fake = {
+    getItem: k => (Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null),
+    setItem: (k, v) => { mem[k] = String(v); },
+    removeItem: k => { delete mem[k]; },
+    clear: () => { for (const k in mem) delete mem[k]; }
+  };
+  try { Object.defineProperty(window, 'localStorage', { value: fake, configurable: true }); } catch (e) {}
+})();
+
+</script>
+<script>
+// ===== Общие функции для игр (из исходного сайта) =====
+// Игровой цикл с фиксированным шагом 60 FPS (одинаковая скорость на любых мониторах)
+// + защита слабых устройств: ограничение «догоняющих» шагов и авто-переход на 30 кадров/с
+function startLoop(update, draw) {
+  const STEP = 1000 / 60;
+  let last = performance.now(), lastRun = last, acc = 0, id, stopped = false;
+  let cap30 = false, judged = false, n = 0, sum = 0;
+  function frame(now) {
+    if (stopped) return;
+    if (cap30 && now - lastRun < 28) { id = requestAnimationFrame(frame); return; }   // ровные 30 FPS вместо рваных 40–50
+    const raw = now - last;
+    last = lastRun = now;
+    if (!judged && PERF.mode !== 'full') {            // первые ~1,5 с — прогрев, потом меряем 90 кадров
+      n++;
+      if (n > 60) sum += Math.min(raw, 200);
+      if (n === 150) {
+        judged = true;
+        if (sum / 90 > 21) { cap30 = true; if (PERF.mode === 'auto') PERF.setLite(true, true); }
+      }
+    }
+    acc += Math.min(raw, 50);                          // после лагов не пытаемся «догнать» всё сразу
+    let steps = 0;
+    while (acc >= STEP - 1.5 && steps < 3) { update(); acc -= STEP; steps++; }   // -1.5 мс: нет рывков на ровных 60 Гц
+    if (acc < 0) acc = 0;
+    if (steps) draw();       // на экранах 90/120 Гц не перерисовываем лишние кадры
+    id = requestAnimationFrame(frame);
+  }
+  id = requestAnimationFrame(frame);
+  return () => { stopped = true; cancelAnimationFrame(id); };
+}
+
+// Текст по центру
+function drawCenterText(ctx, text, x, y, size, color) {
+  ctx.fillStyle = color || '#fff';
+  ctx.font = 'bold ' + size + 'px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillText(text, x, y);
+}
+</script>
+<script>
+// ===== Granny: Побег от бабки (3D, WebGL) =====
+/* ---------- Побег от бабки: код игры лежит в granny.js и грузится только по клику на иконку ---------- */
+function grannySplash(box) {
+  if (!document.getElementById('gs-css')) {
+    const st = document.createElement('style'); st.id = 'gs-css';
+    st.textContent = `
+.gs{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;color:#eee;font-family:Georgia,'Times New Roman',serif;background:radial-gradient(ellipse at 50% 38%,#2a1114 0%,#12070a 55%,#030203 100%);transition:opacity .6s ease;user-select:none}
+.gs.out{opacity:0;pointer-events:none}
+.gs svg.gs-house{position:absolute;left:50%;bottom:0;width:min(86vw,820px);transform:translateX(-50%);opacity:.95}
+.gs .gs-win{animation:gsfl 3.2s infinite}.gs .gs-win.b{animation-delay:-1.1s}.gs .gs-win.c{animation-delay:-2.2s;animation-duration:5s}
+@keyframes gsfl{0%,100%{opacity:1}6%{opacity:.25}9%{opacity:.9}52%{opacity:1}55%{opacity:.15}58%{opacity:.8}}
+.gs .gs-moon{animation:gsmoon 6s ease-in-out infinite}@keyframes gsmoon{50%{opacity:.75}}
+.gs .gs-fog{position:absolute;left:-20%;right:-20%;bottom:0;height:34%;background:radial-gradient(ellipse at 50% 100%,rgba(190,200,210,.22),transparent 70%);animation:gsfog 9s ease-in-out infinite alternate}
+@keyframes gsfog{from{transform:translateX(-4%)}to{transform:translateX(4%)}}
+.gs .gs-top{position:relative;text-align:center;margin-top:-6vh}
+.gs h1{margin:0;font-size:clamp(28px,6.4vw,64px);letter-spacing:.14em;font-weight:900;color:#c4161c;text-shadow:0 0 18px rgba(220,20,30,.55),0 3px 0 #300;animation:gstitle 5s infinite}
+@keyframes gstitle{0%,92%,100%{opacity:1}93%{opacity:.35}94%{opacity:1}96%{opacity:.5}97%{opacity:1}}
+.gs .gs-sub{margin-top:8px;font-size:clamp(12px,2vw,18px);letter-spacing:.3em;color:#a99;text-transform:uppercase}
+.gs .gs-bar{position:relative;margin-top:clamp(18px,5vh,44px);width:min(70vw,520px)}
+.gs .gs-track{height:14px;border-radius:9px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);overflow:hidden;box-shadow:0 0 22px rgba(200,0,0,.18) inset}
+.gs .gs-fill{height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,#6b0a0e,#d11a1a 60%,#ff5a3c);box-shadow:0 0 14px #d11a1a;transition:width .12s linear}
+.gs .gs-pct{margin-top:12px;text-align:center;font:900 clamp(30px,6vw,54px)/1 Arial,sans-serif;color:#fff;text-shadow:0 0 14px rgba(255,60,60,.5);font-variant-numeric:tabular-nums}
+.gs .gs-lbl{margin-top:6px;text-align:center;font:600 clamp(12px,2vw,16px) Arial,sans-serif;color:#c9b;letter-spacing:.08em}
+.gs .gs-tip{position:relative;margin-top:clamp(14px,4vh,34px);min-height:22px;max-width:86vw;text-align:center;font:italic clamp(12px,1.9vw,16px) Georgia,serif;color:#a88;transition:opacity .5s}
+.gs .gs-eyes{position:absolute;display:flex;gap:14px;animation:gseyes 7s infinite}
+.gs .gs-eyes i{display:block;width:16px;height:9px;border-radius:50%;background:#f33;box-shadow:0 0 10px 3px rgba(255,40,40,.8)}
+@keyframes gseyes{0%,40%{opacity:0}44%,70%{opacity:1}72%{opacity:.1}74%,80%{opacity:1}84%,100%{opacity:0}}
+.gs .gs-err{position:relative;margin-top:18px;text-align:center;color:#ff8a8a;font:600 15px Arial,sans-serif;max-width:80vw}
+.gs .gs-err button{margin-top:12px;padding:10px 22px;border-radius:10px;border:2px solid #f43f5e;background:#1a0b10;color:#fff;font:700 15px Arial,sans-serif;cursor:pointer}`;
+    document.head.appendChild(st);
+  }
+  const el = document.createElement('div'); el.className = 'gs';
+  el.innerHTML = '<div class="gs-fog"></div>' +
+    '<svg class="gs-house" viewBox="0 0 800 380" preserveAspectRatio="xMidYMax meet" aria-hidden="true">' +
+    '<circle class="gs-moon" cx="640" cy="70" r="38" fill="#e8e4d0" opacity=".9"/><circle cx="654" cy="62" r="34" fill="#12070a" opacity=".85"/>' +
+    '<g fill="#050304"><polygon points="170,130 400,28 630,130"/><rect x="190" y="128" width="420" height="252"/><rect x="520" y="52" width="34" height="80"/><rect x="250" y="70" width="26" height="60"/>' +
+    '<polygon points="40,380 60,230 80,380"/><polygon points="20,380 60,170 100,380"/><polygon points="700,380 730,210 760,380"/><polygon points="680,380 730,150 780,380"/></g>' +
+    '<g fill="#ffcf6a"><rect class="gs-win" x="225" y="160" width="44" height="58"/><rect class="gs-win b" x="300" y="160" width="44" height="58"/><rect class="gs-win c" x="456" y="160" width="44" height="58"/><rect class="gs-win" x="530" y="160" width="44" height="58"/>' +
+    '<rect class="gs-win c" x="225" y="272" width="44" height="58"/><rect class="gs-win" x="530" y="272" width="44" height="58"/></g>' +
+    '<g fill="#050304"><rect x="233" y="160" width="3" height="58"/><rect x="255" y="160" width="3" height="58"/><rect x="225" y="186" width="44" height="3"/><rect x="308" y="160" width="3" height="58"/><rect x="464" y="160" width="3" height="58"/><rect x="538" y="160" width="3" height="58"/></g>' +
+    '<rect x="370" y="290" width="60" height="90" fill="#1a0b0b"/><circle cx="420" cy="336" r="3" fill="#c9a24a"/></svg>' +
+    '<div class="gs-eyes" style="left:7%;bottom:30%"><i></i><i></i></div><div class="gs-eyes" style="right:9%;bottom:20%;animation-delay:-3.4s"><i></i><i></i></div>' +
+    '<div class="gs-top"><h1>ПОБЕГ ОТ БАБКИ</h1><div class="gs-sub">дом Агаты · 3 этажа · 8 ключей</div></div>' +
+    '<div class="gs-bar"><div class="gs-track"><div class="gs-fill"></div></div><div class="gs-pct">0%</div><div class="gs-lbl">Загрузка…</div></div>' +
+    '<div class="gs-tip"></div>';
+  box.appendChild(el);
+  const fill = el.querySelector('.gs-fill'), pct = el.querySelector('.gs-pct'), lbl = el.querySelector('.gs-lbl'), tip = el.querySelector('.gs-tip');
+  const TIPS = ['Бабка слышит каждый шаг. Не бегай без нужды.', 'Присядь (C) — шагов почти не слышно.', 'Прячься в шкафах, пока бабка проходит мимо.', 'Скрипучие половицы выдадут тебя.', 'Ключи лежат на мебели. Ищи на столах и тумбах.', 'Бабка видит свет фонаря издалека.', 'Лестницы ведут на второй этаж и в подвал.', 'Каждый новый ключ открывает дверь дальше по дому.'];
+  let ti = Math.random() * TIPS.length | 0; tip.textContent = TIPS[ti];
+  const tm = setInterval(() => { tip.style.opacity = 0; setTimeout(() => { ti = (ti + 1) % TIPS.length; tip.textContent = TIPS[ti]; tip.style.opacity = 1; }, 450); }, 3200);
+  return {
+    set(p, t) { p = Math.max(0, Math.min(100, p)); fill.style.width = p + '%'; pct.textContent = Math.floor(p) + '%'; if (t) lbl.textContent = t; },
+    error(msg, retry) { lbl.textContent = ''; const e = document.createElement('div'); e.className = 'gs-err'; e.innerHTML = msg + '<br><button type="button">Повторить</button>'; e.querySelector('button').onclick = () => { e.remove(); retry(); }; el.querySelector('.gs-bar').appendChild(e); },
+    hide() { clearInterval(tm); el.classList.add('out'); setTimeout(() => el.remove(), 700); },
+    kill() { clearInterval(tm); el.remove(); } };
+}
+function mountGranny(box) {
+  let dead = false, inner = null, xhr = null, raf = 0, sp = null, shown = 0, target = 0, t0 = 0, codeReady = !!window.__grannyMount, phase = 0;
+  const MIN = codeReady ? 1100 : 2600;
+  function load() {
+    if (window.__grannyMount) { codeReady = true; return; }
+    target = 0; xhr = new XMLHttpRequest();
+    xhr.open('GET', 'games/granny.js?v=7', true);
+    xhr.onprogress = e => { if (e.lengthComputable && e.total) target = Math.min(55, e.loaded / e.total * 55); else target = Math.max(target, 25); };
+    xhr.onload = () => {
+      if (dead) return;
+      if (xhr.status !== 200 && xhr.status !== 0) return fail();
+      try { const sc = document.createElement('script'); sc.textContent = xhr.responseText; document.head.appendChild(sc); sc.remove(); } catch (e) { console.error(e); return fail(); }
+      if (!window.__grannyMount) return fail();
+      codeReady = true; target = Math.max(target, 60);
+    };
+    xhr.onerror = fail; xhr.send();
+  }
+  function fail() { if (dead) return; cancelAnimationFrame(raf); sp.error('Не удалось загрузить игру.<br>Проверь, что файл games/granny.js лежит рядом с index.html.', () => { codeReady = false; phase = 0; shown = 0; t0 = performance.now(); load(); raf = requestAnimationFrame(tick); }); }
+  function start() {
+    if (dead) return; phase = 3; sp.set(100, 'Запуск…');
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
+      if (dead) return;
+      try { inner = window.__grannyMount(box); } catch (e) { console.error(e); phase = 0; return sp.error('Ошибка запуска игры. Подробности в консоли.', () => { phase = 0; t0 = performance.now(); raf = requestAnimationFrame(tick); }); }
+      sp.hide(); sp = null;
+    }, 220)));
+  }
+  function tick(now) {
+    if (dead) return; raf = requestAnimationFrame(tick);
+    const el = now - t0, cap = Math.min(100, el / MIN * 100);
+    if (codeReady) target = Math.max(target, 60) + (target >= 60 ? 0 : 0);
+    if (codeReady && target < 96) target = Math.min(96, 60 + (el / MIN) * 40);
+    const want = Math.min(target, cap, 96);
+    shown += Math.max(0, (want - shown) * .12 + (want > shown ? .08 : 0));
+    const lab = !codeReady ? 'Загрузка кода игры…' : shown < 80 ? 'Строим дом…' : 'Зажигаем свет…';
+    sp.set(shown, lab);
+    if (codeReady && el >= MIN && shown >= 95 && phase === 0) { cancelAnimationFrame(raf); start(); }
+  }
+  sp = grannySplash(box); t0 = performance.now(); load(); raf = requestAnimationFrame(tick);
+  return function () {
+    dead = true; cancelAnimationFrame(raf); try { if (xhr) xhr.abort(); } catch (e) {}
+    try { if (inner) inner(); } catch (e) { console.error(e); }
+    if (sp) sp.kill();
+  };
+}
+</script>
+<script>
+/* =====================================================================
+   КАК ДОБАВИТЬ НОВУЮ ИГРУ
+   ---------------------------------------------------------------------
+   1. Добавьте объект в массив GAMES_CATALOG (ниже). Поля:
+        id          - уникальный латинский идентификатор, например 'snake'
+        title       - название на карточке
+        description - короткое описание
+        category    - ключ жанра: 'arcade', 'puzzle', 'reaction' или новый
+                      (новый жанр добавьте в GENRES, чтобы у него была подпись)
+        status      - 'ready' (можно играть) или 'soon' (слот-заглушка)
+        accentColor - цвет карточки, например '#7aa2ff'
+        icon        - эмодзи для обложки
+        Для canvas-игр вида createX(canvas): mount: canvasGame(createX), а также
+        music ('none' или имя трека), orient ('portrait' / 'landscape'),
+        key (ключ рекорда в localStorage) и recordLabel (подпись рекорда).
+   2. Способ запуска - выберите ОДИН:
+        a) mount(container) - функция: рисует игру внутри container
+           и ВОЗВРАЩАЕТ функцию очистки (остановить таймеры, снять слушатели);
+        b) url - адрес страницы игры, откроется в iframe.
+   3. Без mount и url карточка остаётся слотом "Скоро".
+      Фильтры-теги и счётчик обновятся сами.
+
+   Пример:
+     {
+       id: 'snake', title: 'Змейка', description: 'Классика на сетке.',
+       category: 'arcade', status: 'ready', accentColor: '#2dd4bf', icon: '🐍',
+       mount(container){
+         const c = document.createElement('canvas');
+         c.width = 400; c.height = 400;
+         container.appendChild(c);
+         const timer = setInterval(drawFrame, 100); // drawFrame - ваша функция кадра
+         return () => clearInterval(timer);
+       }
+     }
+   (Внимание: внутри этого комментария нельзя писать символы звёздочка+слэш подряд.)
+   ===================================================================== */
+
+/* ---------- Данные ---------- */
+const GENRES = { shooter: 'Шутер', horror: 'Хоррор', defense: 'Защита', fight: 'Файтинг' };
+
+const GAMES_CATALOG = [
+  { id: 'shooter', title: 'Sharkovich samolet', description: 'Лети, уворачивайся и сбивай вражеские самолёты.',
+    category: 'shooter', status: 'ready', accentColor: '#fb923c', icon: '✈️',
+    mount: canvasGame(c => createShooter(c)), music: 'shooter', orient: 'portrait', key: 'sharkovichBest', recordLabel: 'Рекорд' },
+  { id: 'nights', title: 'Nights at Ambrosenok 2', description: 'Как FNAF 2: фонарь, маска, камеры и шкатулка. Продержись пять ночей до 6 AM.',
+    category: 'horror', status: 'ready', accentColor: '#f43f5e', icon: '🧸',
+    mount: canvasGame(c => createNights(c)), music: 'none', orient: 'landscape', key: 'nightsBest', recordLabel: 'Ночей пережито' },
+  { id: 'garden', title: 'Ambrosenok garden', description: 'Сажай растения, собирай солнце и не пускай волны зомби к дому.',
+    category: 'defense', status: 'ready', accentColor: '#84cc16', icon: '🌻',
+    mount: canvasGame(c => createGarden(c)), music: 'none', orient: 'landscape', key: 'gardenBest', recordLabel: 'Волн пройдено' },
+  { id: 'stickfight', title: 'Stick Fight', description: 'Файтинг на палочках: выбери бойца из 27, выбери противника и победи в двух раундах из трёх.',
+    category: 'fight', status: 'ready', accentColor: '#38bdf8', icon: '🥊',
+    mount: canvasGame(c => createStickFight(c)), music: 'none', orient: 'landscape', key: 'stickWins', recordLabel: 'Побед' },
+  { id: 'granny', title: 'Побег от бабки', description: '3D-хоррор: огромный дом в три этажа, 8 ключей, 20 комнат. Прячься от бабки Агаты и выберись. Она слышит каждый шаг.',
+    category: 'horror', status: 'ready', accentColor: '#a3e635', icon: '👵',
+    mount: mountGranny, music: 'none', orient: 'landscape', key: 'grannyWins', recordLabel: 'Побегов' },
+];
+
+/* ---------- Каталог: фильтры, поиск, рендер ---------- */
+const state = { filter: 'all' };
+const $ = id => document.getElementById(id);
+const genreLabel = k => GENRES[k] || k;
+const isPlayable = g => g.status === 'ready' && (typeof g.mount === 'function' || !!g.url);
+
+function plural(n){
+  const m10 = n % 10, m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return n + ' игра';
+  if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return n + ' игры';
+  return n + ' игр';
+}
+
+function matches(g){
+  return state.filter === 'all' || g.category === state.filter;
+}
+
+function renderGrid(){
+  const list = GAMES_CATALOG.filter(matches), grid = $('grid');
+  grid.innerHTML = '';
+  if (!list.length){
+    grid.innerHTML = '<div class="empty">' + (GAMES_CATALOG.length ? 'В этом жанре пока нет игр.' : 'Игры скоро появятся.') + '</div>';
+    return;
+  }
+  list.forEach((g, i) => {
+    const ok = isPlayable(g);
+    const el = document.createElement('article');
+    el.className = 'card' + (ok ? '' : ' soon');
+    el.style.setProperty('--a', g.accentColor);
+    el.style.animationDelay = Math.min(i * 35, 280) + 'ms';
+    el.innerHTML =
+      '<div class="cover"><span class="emo"></span><span class="badge"></span>' +
+      '<span class="state ' + (ok ? 'ready' : '') + '">' + (ok ? 'Готово' : 'Скоро') + '</span></div>' +
+      '<div class="body"><h3></h3><p></p><button class="play"' + (ok ? '' : ' disabled') + '>' +
+      (ok ? 'Играть' : 'Скоро') + '</button></div>';
+    el.querySelector('.emo').textContent = g.icon || '🎮';
+    el.querySelector('.badge').textContent = genreLabel(g.category);
+    el.querySelector('h3').textContent = g.title;
+    el.querySelector('p').textContent = g.description;
+    if (ok) el.onclick = () => openGame(g);
+    grid.appendChild(el);
+  });
+}
+
+/* ---------- Игровой режим ---------- */
+const modal = $('modal'), stage = $('stage'), container = $('game-container');
+let current = null, cleanup = null, lastFocus = null;
+
+// Общий холст для canvas-игр (как на исходном сайте)
+const canvas = document.createElement('canvas');
+canvas.id = 'canvas';
+// Настройка контекста главного холста: непрозрачный (быстрее), а в лёгком режиме — без shadowBlur и с быстрым сглаживанием
+(function () {
+  const P = CanvasRenderingContext2D.prototype;
+  const dq = Object.getOwnPropertyDescriptor(P, 'imageSmoothingQuality');
+  const db = Object.getOwnPropertyDescriptor(P, 'shadowBlur');
+  const orig = HTMLCanvasElement.prototype.getContext;
+  const PRE_STEPS = [0.75, 0.5, 0.375, 0.25, 0.1875, 0.125, 0.09375, 0.0625];
+  const preCache = new WeakMap();
+  function prescale(img, f) {
+    let m = preCache.get(img); if (!m) { m = {}; preCache.set(img, m); }
+    if (m[f]) return m[f];
+    const nw = img.naturalWidth, nh = img.naturalHeight;
+    const tw = Math.max(1, Math.round(nw * f)), th = Math.max(1, Math.round(nh * f));
+    let cur = img, cw = nw, ch = nh;
+    while (cw / 2 > tw) {                       // уменьшаем вдвое, пока не подойдём к нужному размеру
+      const w = Math.max(tw, Math.floor(cw / 2)), h = Math.max(th, Math.floor(ch / 2));
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const g = cv.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(cur, 0, 0, w, h);
+      cur = cv; cw = w; ch = h;
+    }
+    const out = document.createElement('canvas'); out.width = tw; out.height = th;
+    const g = out.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(cur, 0, 0, tw, th);
+    return (m[f] = { c: out, kx: tw / nw, ky: th / nh });
+  }
+  canvas.getContext = function (type, opts) {
+    const c = orig.call(this, type, type === '2d' && !opts ? { alpha: false } : opts);
+    if (c && type === '2d' && !c.__tuned) {
+      c.__tuned = true;
+      if (dq && db) {
+        Object.defineProperty(c, 'imageSmoothingQuality', { configurable: true,
+          get() { return dq.get.call(this); }, set(v) { dq.set.call(this, PERF.lite ? 'low' : v); } });
+        Object.defineProperty(c, 'shadowBlur', { configurable: true,
+          get() { return db.get.call(this); }, set(v) { db.set.call(this, PERF.lite ? 0 : v); } });
+      }
+      // Фото в лёгком режиме: один раз качественно уменьшаем до нужного размера (без «мыла» и мерцания краёв)
+      const od = P.drawImage;
+      c.drawImage = function (img, ...a) {
+        if (PERF.lite && img instanceof HTMLImageElement && img.naturalWidth && (a.length === 4 || a.length === 8)) {
+          let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight, dw;
+          if (a.length === 4) dw = a[2]; else { sx = a[0]; sy = a[1]; sw = a[2]; sh = a[3]; dw = a[6]; }
+          const t = this.getTransform();
+          const want = Math.abs(dw) * Math.hypot(t.a, t.b) * 1.25;   // нужная ширина в пикселях холста + запас
+          if (want > 0 && sw > 0) {
+            let f = 0;
+            for (const s of PRE_STEPS) { if (sw * s >= want) f = s; }
+            if (f) {
+              const q = prescale(img, f);
+              if (a.length === 4) return od.call(this, q.c, a[0], a[1], a[2], a[3]);
+              return od.call(this, q.c, sx * q.kx, sy * q.ky, sw * q.kx, sh * q.ky, a[4], a[5], a[6], a[7]);
+            }
+          }
+        }
+        return od.call(this, img, ...a);
+      };
+    }
+    return c;
+  };
+})();
+
+// Запуск canvas-игры: create(canvas) возвращает объект с destroy()
+function canvasGame(create){
+  return function(box){
+    box.style.overflow = 'hidden'; box.style.background = '#000';
+    box.appendChild(canvas);
+    const game = create(canvas);
+    const fit = () => {
+      const k = Math.min(box.clientWidth / canvas.width, box.clientHeight / canvas.height);
+      if (k > 0 && isFinite(k)){
+        canvas.style.width = Math.floor(canvas.width * k) + 'px';
+        canvas.style.height = Math.floor(canvas.height * k) + 'px';
+      }
+    };
+    fit();
+    const ro = window.ResizeObserver ? new ResizeObserver(fit) : null;
+    if (ro) ro.observe(box);
+    window.addEventListener('resize', fit);
+    return function(){
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', fit);
+      try { game.destroy(); } catch (e) { console.error(e); }
+      canvas.style.width = ''; canvas.style.height = '';
+      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      box.style.overflow = ''; box.style.background = '';
+    };
+  };
+}
+
+/* ---------- Музыка: выключается клавишей M ---------- */
+let musicEl = null;
+const musicEls = {};
+let musicTrack = 'none';
+let musicRetryOff = null;
+let musicMuted = false;
+try { musicMuted = localStorage.getItem('musicMuted') === '1'; } catch (e) {}
+function toggleMusic() {
+  musicMuted = !musicMuted;
+  try { localStorage.setItem('musicMuted', musicMuted ? '1' : '0'); } catch (e) {}
+  Object.values(musicEls).forEach(a => { a.muted = musicMuted; });
+}
+const musicUrls = {};
+const MUSIC_FILES = { shooter: 'assets/music-miyagi.mp3' };   // песня шутера лежит файлом в папке assets
+function prepMusic(name, done) {             // трек лежит файлом в assets/ и грузится сам, когда нужен
+  musicUrls[name] = MUSIC_FILES[name] || ('assets/music-' + name + '.mp3');
+  if (done) done();
+}
+function ensureMusic() {
+  if (musicEls[musicTrack]) return (musicEl = musicEls[musicTrack]);
+  try {
+    const url = musicUrls[musicTrack] || MUSIC_FILES[musicTrack] || ('assets/music-' + musicTrack + '.mp3');
+    musicEl = new Audio(url);
+    musicEl.loop = true;
+    musicEl.volume = 0.6;
+    musicEl.preload = 'auto';
+    musicEl.muted = musicMuted;
+    musicEls[musicTrack] = musicEl;
+  } catch (e) { musicEl = null; }
+  return musicEl;
+}
+function disarmMusicRetry() { if (musicRetryOff) { musicRetryOff(); musicRetryOff = null; } }
+function armMusicRetry() {
+  if (musicRetryOff) return;
+  const handler = e => {
+    if (e.type === 'keydown' && e.key === 'Escape') return;
+    disarmMusicRetry();
+    playMusic();
+  };
+  window.addEventListener('pointerup', handler);
+  window.addEventListener('keydown', handler);
+  musicRetryOff = () => {
+    window.removeEventListener('pointerup', handler);
+    window.removeEventListener('keydown', handler);
+  };
+}
+function playMusic() {
+  const m = ensureMusic();
+  if (!m || !m.paused) return;
+  try {
+    const p = m.play();
+    if (p && p.catch) p.catch(() => armMusicRetry());
+  } catch (e) { armMusicRetry(); }
+}
+function stopMusic() {
+  disarmMusicRetry();
+  Object.values(musicEls).forEach(a => { a.pause(); a.currentTime = 0; });
+}
+function restartMusic() {
+  const m = ensureMusic();
+  if (!m) return;
+  try { m.volume = 0.6; } catch (e) {}
+  try { m.currentTime = 0; } catch (e) {}
+  if (m.paused) playMusic();
+}
+document.addEventListener('visibilitychange', () => {
+  if (!musicEl || !current || musicTrack === 'none') return;
+  if (document.hidden) musicEl.pause(); else playMusic();
+});
+setTimeout(() => prepMusic('shooter'), 2000);   // заранее готовим трек в фоне
+
+/* ---------- Полный экран и ориентация ---------- */
+const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function exitFs(){
+  try { const f = document.exitFullscreen || document.webkitExitFullscreen; if (f && isFs()) { const p = f.call(document); if (p && p.catch) p.catch(() => {}); } } catch (e) {}
+}
+const isIOS = /iPhone|iPod|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode:standalone)').matches);
+let savedScrollY = 0;
+function pseudoFsOn(){
+  const de = document.documentElement;
+  if (!de.classList.contains('game-fs')) savedScrollY = window.pageYOffset || 0;
+  de.classList.add('game-fs');
+  setTimeout(() => window.scrollTo(0, 1), 50);
+  // на iPhone размеры окна после поворота обновляются с задержкой — просим игру перерасчитать размер
+  setTimeout(() => window.dispatchEvent(new Event('resize')), 120);
+  if (isIOS && !isStandalone()){
+    let seen = false; try { seen = sessionStorage.getItem('fsHint') === '1'; sessionStorage.setItem('fsHint', '1'); } catch (e) {}
+    if (!seen){
+      const h = document.createElement('div'); h.className = 'fs-hint';
+      h.textContent = 'Для полного экрана: «Поделиться» → «На экран Домой»';
+      document.body.appendChild(h); setTimeout(() => h.remove(), 4500);
+    }
+  }
+}
+function pseudoFsOff(){
+  document.documentElement.classList.remove('game-fs');
+  window.scrollTo(0, savedScrollY);
+}
+function refit(){ setTimeout(() => window.dispatchEvent(new Event('resize')), 60); setTimeout(() => window.dispatchEvent(new Event('resize')), 350); }
+window.addEventListener('orientationchange', refit);
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (current) refit(); });
+// не даём странице «ездить» и зумиться жестами, пока открыта игра
+document.addEventListener('gesturestart', e => { if (current) e.preventDefault(); });
+document.addEventListener('touchmove', e => { if (current && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+modal.addEventListener('touchmove', e => { if (current) e.preventDefault(); }, { passive: false });
+function enterStageFs(){
+  pseudoFsOn();
+  try {
+    const f = stage.requestFullscreen || stage.webkitRequestFullscreen;
+    if (!f || isFs()) return Promise.resolve();
+    const p = f.call(stage);
+    return p && p.catch ? p.catch(() => {}) : Promise.resolve();
+  } catch (e) { return Promise.resolve(); }
+}
+function lockOrientation(o){
+  try { const so = window.screen && window.screen.orientation; if (so && so.lock) so.lock(o).catch(() => {}); } catch (e) {}
+}
+function unlockOrientation(){
+  try { const so = window.screen && window.screen.orientation; if (so && so.unlock) so.unlock(); } catch (e) {}
+}
+
+function runCleanup(){
+  if (cleanup){ try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
+}
+
+/* ---------- Загрузка ресурсов игры (папка games/<id>/) с экраном прогресса ---------- */
+/* ---------- Загрузка игры (файлы games/<id>.js) с экраном прогресса ---------- */
+const GAME_FILES = {"shooter":[["shooter.js",10687892]],"nights":[["nights.js",94249]],"stickfight":[["stickfight.js",11946189]],"garden":[["garden.js",2660502],["garden-music1.js",19767305],["garden-music2.js",19831475]]};   // id игры -> [[файл, размер в байтах], ...]
+const gameLoaded = {};
+let loadTok = 0, loadAbort = null;
+function gameNeedsLoad(g){ return !!GAME_FILES[g.id] && !gameLoaded[g.id]; }
+function loadScreen(box, g){
+  if (!document.getElementById('ld-css')) {
+    const st = document.createElement('style'); st.id = 'ld-css';
+    st.textContent = `
+.ld{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--ac) 30%,#0b0d14),#05060a 72%);transition:opacity .6s}
+.ld.out{opacity:0;pointer-events:none}
+.ld .ld-grid{position:absolute;inset:-50%;background-image:linear-gradient(color-mix(in srgb,var(--ac) 14%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--ac) 14%,transparent) 1px,transparent 1px);background-size:44px 44px;transform:perspective(500px) rotateX(62deg) translateY(0);animation:ldgrid 3s linear infinite;mask-image:linear-gradient(transparent 20%,#000 70%);-webkit-mask-image:linear-gradient(transparent 20%,#000 70%)}
+@keyframes ldgrid{to{background-position:0 44px}}
+.ld .ld-orb{position:absolute;border-radius:50%;filter:blur(40px);background:var(--ac);opacity:.28;animation:ldorb 6s ease-in-out infinite}
+.ld .ld-orb.a{width:40vmin;height:40vmin;left:8%;top:10%}.ld .ld-orb.b{width:34vmin;height:34vmin;right:6%;bottom:8%;animation-delay:-3s}
+@keyframes ldorb{50%{transform:translate(4vmin,-3vmin) scale(1.15)}}
+.ld .ld-ic{position:relative;font-size:clamp(54px,14vmin,110px);line-height:1;filter:drop-shadow(0 0 22px var(--ac));animation:ldbob 1.8s ease-in-out infinite}
+@keyframes ldbob{50%{transform:translateY(-10px) scale(1.06)}}
+.ld h1{position:relative;margin:14px 12px 0;text-align:center;font-size:clamp(22px,5.4vmin,46px);font-weight:900;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 0 20px var(--ac),0 3px 0 rgba(0,0,0,.5)}
+.ld .ld-sub{position:relative;margin-top:6px;font-size:clamp(11px,2.2vmin,15px);letter-spacing:.28em;text-transform:uppercase;opacity:.65}
+.ld .ld-bar{position:relative;margin-top:clamp(18px,5vh,40px);width:min(76vw,540px)}
+.ld .ld-track{height:16px;border-radius:10px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2);overflow:hidden;box-shadow:0 0 24px color-mix(in srgb,var(--ac) 40%,transparent)}
+.ld .ld-fill{position:relative;height:100%;width:0;border-radius:10px;background:linear-gradient(90deg,color-mix(in srgb,var(--ac) 55%,#000),var(--ac));box-shadow:0 0 16px var(--ac);transition:width .15s linear;overflow:hidden}
+.ld .ld-fill::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);transform:translateX(-100%);animation:ldsh 1.3s linear infinite}
+@keyframes ldsh{to{transform:translateX(100%)}}
+.ld .ld-pct{margin-top:12px;text-align:center;font:900 clamp(34px,8vmin,62px)/1 system-ui,Arial,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 0 16px var(--ac)}
+.ld .ld-lbl{margin-top:8px;text-align:center;font-size:clamp(12px,2.4vmin,16px);opacity:.75;letter-spacing:.04em;font-variant-numeric:tabular-nums;min-height:1.3em}
+.ld .ld-err{position:relative;margin-top:16px;text-align:center;color:#ffb4b4;font-weight:600;font-size:15px;max-width:84vw}
+.ld .ld-err button{margin-top:12px;padding:10px 24px;border-radius:12px;border:2px solid var(--ac);background:rgba(0,0,0,.4);color:#fff;font:700 15px system-ui,Arial,sans-serif;cursor:pointer}`;
+    document.head.appendChild(st);
+  }
+  const el = document.createElement('div'); el.className = 'ld'; el.style.setProperty('--ac', g.accentColor || '#7aa2ff');
+  el.innerHTML = '<div class="ld-grid"></div><div class="ld-orb a"></div><div class="ld-orb b"></div>' +
+    '<div class="ld-ic"></div><h1></h1><div class="ld-sub">Загрузка игры</div>' +
+    '<div class="ld-bar"><div class="ld-track"><div class="ld-fill"></div></div><div class="ld-pct">0%</div><div class="ld-lbl"></div></div>';
+  el.querySelector('.ld-ic').textContent = g.icon || '🎮';
+  el.querySelector('h1').textContent = g.title;
+  box.appendChild(el);
+  const fill = el.querySelector('.ld-fill'), pct = el.querySelector('.ld-pct'), lbl = el.querySelector('.ld-lbl');
+  return {
+    set(p, t){ p = Math.max(0, Math.min(100, p)); fill.style.width = p + '%'; pct.textContent = Math.floor(p) + '%'; if (t != null) lbl.textContent = t; },
+    error(msg, retry){ const e = document.createElement('div'); e.className = 'ld-err'; e.innerHTML = msg + '<br><button type="button">Повторить</button>'; el.appendChild(e); e.querySelector('button').onclick = () => { e.remove(); retry(); }; },
+    hide(){ el.classList.add('out'); setTimeout(() => el.remove(), 700); },
+    kill(){ el.remove(); }
+  };
+}
+function loadGameAssets(g, box, done){
+  const list = GAME_FILES[g.id], total = list.reduce((s, f) => s + f[1], 0) || 1;
+  const sc = loadScreen(box, g), MIN = 900, t0 = performance.now();
+  let alive = true, xhrs = [];
+  loadAbort = () => { alive = false; xhrs.forEach(x => { try { x.abort(); } catch (e) {} }); sc.kill(); };
+  const mb = b => (b / 1048576).toFixed(b >= 10485760 ? 0 : 1);
+  function run(){
+    const got = {}, blobs = {}; let nDone = 0, shown = 0, finished = false, failed = false, running = true;
+    const loaded = () => { let s = 0; for (const k in got) s += got[k]; return s; };
+    const tm = setInterval(() => {
+      if (!alive) return clearInterval(tm);
+      const l = loaded(), real = l / total * 100, cap = Math.min(100, (performance.now() - t0) / MIN * 100), want = Math.min(real, cap);
+      if (want > shown) shown += Math.max(.4, (want - shown) * .25);
+      if (shown > want) shown = want;
+      sc.set(Math.min(100, shown), 'Файлов: ' + nDone + ' из ' + list.length + ' · ' + mb(Math.min(l, total)) + ' / ' + mb(total) + ' МБ');
+      if (finished && shown >= 99.9) {
+        clearInterval(tm); sc.set(100, 'Запуск…'); finished = false;
+        setTimeout(() => { if (!alive) return; execAll(); }, 260);
+      }
+    }, 60);
+    function get(f){
+      return new Promise((res, rej) => {
+        const x = new XMLHttpRequest(); xhrs.push(x);
+        x.open('GET', 'games/' + f[0] + '?v=7', true); x.responseType = 'blob';
+        x.onprogress = e => { got[f[0]] = Math.min(e.loaded, f[1]); };
+        x.onload = () => { if (x.status === 200 || x.status === 0) { got[f[0]] = f[1]; blobs[f[0]] = x.response; nDone++; res(); } else rej(new Error('HTTP ' + x.status)); };
+        x.onerror = () => rej(new Error('network'));
+        x.send();
+      });
+    }
+    function exec(f){   // выполнить файл как скрипт (через blob-ссылку, без копии текста в памяти)
+      return new Promise((res, rej) => {
+        const u = URL.createObjectURL(blobs[f[0]]), s = document.createElement('script');
+        s.onload = () => { URL.revokeObjectURL(u); delete blobs[f[0]]; s.remove(); res(); };
+        s.onerror = () => { URL.revokeObjectURL(u); s.remove(); rej(new Error('script')); };
+        s.src = u; document.head.appendChild(s);
+      });
+    }
+    async function execAll(){
+      try { for (const f of list) await exec(f); } catch (e) { console.error(e); return fail(); }
+      if (!alive) return; gameLoaded[g.id] = true; loadAbort = null; sc.hide(); done();
+    }
+    function fail(){ clearInterval(tm); if (!alive) return; sc.error('Не удалось загрузить игру.<br>Проверь интернет и что файл games/' + g.id + '.js лежит в папке games рядом с index.html.', () => { sc.set(0, ''); run(); }); }
+    (async () => {
+      try {
+        for (let i = 0; i < list.length; i += 2) await Promise.all(list.slice(i, i + 2).map(f => get(f)));
+        if (alive) finished = true;
+      } catch (e) { console.error(e); fail(); }
+    })();
+  }
+  run();
+}
+
+function launch(){
+  runCleanup();
+  container.innerHTML = '';
+  const g = current;
+  if (gameNeedsLoad(g)) { const tok = ++loadTok; loadGameAssets(g, container, () => { if (current === g && tok === loadTok) launchNow(g); }); return; }
+  launchNow(g);
+}
+function launchNow(g){
+  if (musicTrack !== 'none') playMusic();
+  if (typeof g.mount === 'function'){
+    try { cleanup = g.mount(container) || null; }
+    catch (e){
+      console.error(e);
+      container.innerHTML = '<div class="placeholder"><div class="big">⚠️</div><h3>Не удалось запустить игру</h3><p>Подробности в консоли браузера.</p></div>';
+    }
+  } else if (g.url){
+    const f = document.createElement('iframe');
+    f.src = g.url; f.title = g.title; f.allow = 'fullscreen; autoplay; gamepad';
+    container.appendChild(f);
+  } else {
+    container.innerHTML = '<div class="placeholder"><div class="big">🛠️</div><h3>Игра в разработке</h3><p>Этот слот готов к подключению.</p></div>';
+  }
+}
+
+function openGame(g){
+  current = g; lastFocus = document.activeElement;
+  modal.setAttribute('aria-label', g.title);
+  modal.classList.add('open'); document.body.classList.add('locked');
+  musicTrack = g.music || 'none';
+  if (musicTrack !== 'none' && !gameNeedsLoad(g)) playMusic();      // запуск прямо из клика по карточке
+  enterStageFs().then(() => { if (g.orient && isFs()) lockOrientation(g.orient); });   // игра сразу на весь экран
+  launch(); $('btn-back').focus();
+}
+
+function closeGame(){
+  loadTok++; if (loadAbort) { try { loadAbort(); } catch (e) {} loadAbort = null; }
+  pseudoFsOff();
+  runCleanup();
+  stopMusic();
+  unlockOrientation();
+  exitFs();
+  container.innerHTML = ''; current = null;
+  modal.classList.remove('open'); document.body.classList.remove('locked');
+  if (lastFocus) lastFocus.focus();
+}
+
+$('btn-back').onclick = closeGame;
+modal.addEventListener('mousedown', e => { if (e.target === modal) closeGame(); });
+document.addEventListener('keydown', e => {
+  if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.key === 'Escape' && modal.classList.contains('open') && !isFs()) closeGame();
+  else if (e.code === 'KeyM' && current && !e.repeat) toggleMusic();
+});
+
+/* ---------- Старт ---------- */
+renderGrid();
+
+/* ---------- Настройки сайта: тема и оформление ---------- */
+(function () {
+  const root = document.documentElement, panel = $('settings'), snow = $('snow'), garland = $('garland');
+  const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+  const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  let theme = root.getAttribute('data-theme'), style = 'newyear';                                   // принудительно новогоднее оформление
+
+  function buildDecor() {
+    snow.innerHTML = ''; garland.innerHTML = '';
+    if (style !== 'newyear') return;
+    const n = (window.PERF && PERF.lite) ? 18 : 42;
+    for (let i = 0; i < n; i++) {
+      const f = document.createElement('b');
+      f.style.cssText = '--x:' + (Math.random() * 100).toFixed(1) + '%;--s:' + (3 + Math.random() * 5).toFixed(1) + 'px;' +
+        '--t:' + (9 + Math.random() * 10).toFixed(1) + 's;--d:-' + (Math.random() * 15).toFixed(1) + 's;' +
+        '--w:' + ((Math.random() * 80 - 40) | 0) + 'px';
+      snow.appendChild(f);
+    }
+    const cols = ['#ff4d6d', '#fbbf24', '#34d399', '#60a5fa'];
+    const m = Math.max(8, Math.round(innerWidth / 46));
+    for (let i = 0; i < m; i++) {
+      const b = document.createElement('i');
+      b.style.cssText = '--c:' + cols[i % cols.length] + ';--d:' + ((i % 5) * 0.35).toFixed(2) + 's';
+      garland.appendChild(b);
+    }
+  }
+  function apply() {
+    root.setAttribute('data-theme', theme); root.setAttribute('data-style', style);
+    document.querySelectorAll('#seg-theme button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === theme)));
+    document.querySelectorAll('#seg-style button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === style)));
+    const tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.setAttribute('content', theme === 'light' ? '#f3f4fb' : (style === 'newyear' ? '#07131d' : '#0a0c18'));
+    buildDecor();
+  }
+  document.querySelectorAll('#seg-theme button').forEach(b => b.onclick = () => { theme = b.dataset.v; set('siteTheme', theme); apply(); });
+  
+  const open = () => { panel.classList.add('open'); $('settings-close').focus(); };
+  const close = () => { panel.classList.remove('open'); $('btn-settings').focus(); };
+  $('btn-settings').onclick = open;
+  $('settings-close').onclick = close;
+  panel.addEventListener('mousedown', e => { if (e.target === panel) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && panel.classList.contains('open')) close(); });
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (style === 'newyear') buildDecor(); }, 250); });
+  apply();
+})();
+</script>
+<script>
+// ===== Кнопка внизу сайта открывает/скрывает раздел «О САЙТЕ» =====
+(function () {
+  const btn = document.getElementById('about-open'), sec = document.getElementById('about');
+  btn.addEventListener('click', () => {
+    const open = sec.hidden; sec.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open)); btn.textContent = open ? 'СКРЫТЬ «О САЙТЕ»' : 'О САЙТЕ';
+    if (open) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+})();
+// ===== Заставка: блокирует страницу, пока не нажата OKAY BOSS =====
+(function () {
+  const box = document.getElementById('intro'), ok = document.getElementById('intro-ok');
+  const rest = document.querySelectorAll('header, main, footer');
+  document.documentElement.classList.add('intro-lock');
+  rest.forEach(el => { el.inert = true; });
+  ok.focus({ preventScroll: true });
+  ok.addEventListener('click', () => {
+    box.classList.add('hide');
+    document.documentElement.classList.remove('intro-lock');
+    rest.forEach(el => { el.inert = false; });
+    setTimeout(() => box.remove(), 500);
+  });
+})();
+</script>
+<script async src="games/about.js"></script>
+</body>
+</html>
